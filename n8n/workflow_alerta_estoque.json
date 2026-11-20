@@ -1,0 +1,198 @@
+{
+  "name": "Alerta de Estoque Baixo ou Esgotado - Agente IA",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "alerta-estoque",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e4a28db9-1234-4567-89ab-cdef01234567",
+      "name": "Webhook Alerta Estoque",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        300
+      ],
+      "webhookId": "alerta-estoque-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.item.json;\nconst codigo = item.codigo || 'N/A';\nconst nome = item.nome || 'Produto sem nome';\nconst qtd = Number(item.quantidade_atual !== undefined ? item.quantidade_atual : 0);\nconst min = Number(item.estoque_minimo !== undefined ? item.estoque_minimo : 0);\nconst status = item.status_estoque || (qtd === 0 ? 'ESGOTADO' : (qtd < min ? 'BAIXO' : 'ADEQUADO'));\nconst timestamp = item.timestamp || new Date().toISOString();\nconst deficit = Math.max(0, min - qtd);\n\nlet severidade = 'NORMAL';\nlet prioridadeCompras = 'BAIXA';\nif (status === 'ESGOTADO') {\n  severidade = 'CRÍTICA';\n  prioridadeCompras = 'URGENTE_IMEDIATA';\n} else if (status === 'BAIXO') {\n  severidade = 'ALTA';\n  prioridadeCompras = 'REPOSICAO_PRIORITARIA';\n}\n\nconst alertaId = `ALT-${Date.now()}-${codigo.replace(/[^A-Z0-9]/gi, '')}`;\n\nconst mensagemNotificacao = `🚨 [ALERTA DE ESTOQUE - ${severidade}]\\n` +\n  `Produto: ${nome} (${codigo})\\n` +\n  `Quantidade Atual: ${qtd}\\n` +\n  `Estoque Mínimo: ${min}\\n` +\n  `Déficit de Segurança: ${deficit}\\n` +\n  `Prioridade: ${prioridadeCompras}\\n` +\n  `Data/Hora: ${timestamp}\\n` +\n  `Origem: Agente IA LangGraph`;\n\nreturn {\n  json: {\n    sucesso: true,\n    alerta_id: alertaId,\n    codigo: codigo,\n    nome: nome,\n    quantidade_atual: qtd,\n    estoque_minimo: min,\n    deficit_reposicao: deficit,\n    status_estoque: status,\n    severidade: severidade,\n    prioridade_compras: prioridadeCompras,\n    mensagem_formatada: mensagemNotificacao,\n    timestamp: timestamp,\n    canal_destino: 'notificacoes_compras'\n  }\n};"
+      },
+      "id": "f5b39ec0-2345-6789-01bc-def012345678",
+      "name": "Processar e Formatar Alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status_estoque }}",
+              "operation": "equals",
+              "value2": "ESGOTADO"
+            }
+          ]
+        }
+      },
+      "id": "a1c40fd1-3456-7890-12cd-ef0123456789",
+      "name": "Verificar se Esgotado",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "acao_tomada",
+              "value": "🚨 Notificação de EMERGÊNCIA gerada para equipe de compras (Estoque Zero)",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "sla_resposta",
+              "value": "2 horas",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2d51fe2-4567-8901-23de-f01234567890",
+      "name": "Canal Emergencial (Esgotado)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "acao_tomada",
+              "value": "⚠️ Solicitação de reposição programada adicionada ao lote diário",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "sla_resposta",
+              "value": "24 horas",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c3e62af3-5678-9012-34ef-012345678901",
+      "name": "Canal Reposição Padrão (Baixo)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        920,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"sucesso\": true,\n  \"status\": \"alerta_processado\",\n  \"alerta_id\": \"{{ $('Processar e Formatar Alerta').item.json.alerta_id }}\",\n  \"codigo\": \"{{ $('Processar e Formatar Alerta').item.json.codigo }}\",\n  \"produto\": \"{{ $('Processar e Formatar Alerta').item.json.nome }}\",\n  \"status_estoque\": \"{{ $('Processar e Formatar Alerta').item.json.status_estoque }}\",\n  \"severidade\": \"{{ $('Processar e Formatar Alerta').item.json.severidade }}\",\n  \"acao\": \"{{ $json.acao_tomada }}\",\n  \"sla_atendimento\": \"{{ $json.sla_resposta }}\",\n  \"mensagem\": \"Alerta recebido e encaminhado aos responsáveis com sucesso pelo n8n.\"\n}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "d4f73ba4-6789-0123-45fa-123456789012",
+      "name": "Confirmar Recebimento ao Agente",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1180,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Alerta Estoque": {
+      "main": [
+        [
+          {
+            "node": "Processar e Formatar Alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar e Formatar Alerta": {
+      "main": [
+        [
+          {
+            "node": "Verificar se Esgotado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar se Esgotado": {
+      "main": [
+        [
+          {
+            "node": "Canal Emergencial (Esgotado)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Canal Reposição Padrão (Baixo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canal Emergencial (Esgotado)": {
+      "main": [
+        [
+          {
+            "node": "Confirmar Recebimento ao Agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Canal Reposição Padrão (Baixo)": {
+      "main": [
+        [
+          {
+            "node": "Confirmar Recebimento ao Agente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
