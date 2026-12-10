@@ -202,15 +202,7 @@ Os registros detalhados de execução estão disponíveis no diretório [`eviden
 
 ---
 
-## 9. Vídeo Demonstrativo da Aplicação
-
-- **Roteiro Estruturado:** Consulte [`ROTEIRO_VIDEO.md`](file:///home/leandro/projetos/MiniProjeto2/ROTEIRO_VIDEO.md) para o guia minuto a minuto (com menos de 5 minutos) detalhando o que falar e demonstrar.
-- **Link do Vídeo Demonstrativo:**  
-  👉 **`[COLOQUE O LINK DO SEU VÍDEO NO YOUTUBE / GOOGLE DRIVE AQUI]`**
-
----
-
-## 10. Estrutura de Arquivos do Projeto
+## 9. Estrutura de Arquivos do Projeto
 
 ```text
 MiniProjeto2/
